@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>海洋大冒險 Ocean Adventure</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif;background:#8bd4e1}
+canvas{display:block}
+.hidden{display:none!important}
+#ui{position:fixed;inset:0;pointer-events:none}
+.panel{background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(225,249,255,.9));color:#31596b;border:1px solid rgba(255,255,255,.95);border-radius:16px;padding:12px 16px;box-shadow:0 10px 28px rgba(12,73,104,.18),inset 0 1px 0 #fff;backdrop-filter:blur(12px)}
+#top{position:absolute;top:12px;left:12px;display:flex;gap:8px;flex-wrap:wrap;font-weight:bold}
+#top .panel{border-radius:14px;padding:10px 14px;font-size:14px;color:#14536b}
+#help{position:absolute;bottom:12px;left:12px;font-size:13px;line-height:1.7;border-radius:14px;font-weight:600;color:#174d65}
+#dialog{pointer-events:auto;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(480px,92vw);text-align:center;padding:22px;z-index:8;max-height:88vh;overflow:auto;border-radius:24px;border:1px solid #fff;box-shadow:0 22px 70px rgba(4,48,78,.28);background:linear-gradient(145deg,#fffffffa,#e9fafff5)}
+#dialog h2{font-size:25px;margin:5px 0 12px;color:#087b9b}
+#dialog p{line-height:1.7;white-space:pre-line;font-size:16px;color:#31596b}
+button{cursor:pointer;font-family:inherit}
+.action{border:0;border-radius:12px;padding:12px 16px;margin:5px;font-size:15px;background:linear-gradient(135deg,#20a9c5,#167ca7);color:white;font-weight:bold;box-shadow:0 5px 12px rgba(12,113,150,.2);transition:transform .16s,filter .16s}
+.action:hover{filter:brightness(1.08);transform:translateY(-2px)}
+.answer{display:block;width:100%;border:1px solid #b8e4ed;border-radius:12px;padding:12px;margin:6px 0;background:#e0f4f5;color:#31596b;font-size:15px;transition:.16s}
+.answer:hover{background:#c8f0f7;transform:translateY(-1px)}
+#dolphinHintBar{margin-top:14px;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,#dff8ff,#eefbff);border:1.5px solid #96def0;text-align:left}
+.dolphin-header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dolphin-npc{display:flex;align-items:center;gap:10px;font-weight:800;color:#0b6b8d;font-size:15px}
+.dolphin-avatar{width:40px;height:40px;border-radius:50%;background:linear-gradient(145deg,#7be0ff,#2698c9);display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 4px 10px rgba(16,118,160,.22);flex-shrink:0}
+.dolphin-btn{border:0;border-radius:10px;padding:7px 12px;font-size:13px;font-weight:700;background:#1693b8;color:#fff}
+.dolphin-btn:hover{filter:brightness(1.08)}
+#dolphinHintText{margin:8px 0 0;font-size:14px;line-height:1.6;color:#1b556b}
+#start{pointer-events:auto;position:fixed;inset:0;z-index:10;background:radial-gradient(ellipse at 50% 35%,#d8fbff 0%,#8bdcf0 48%,#1686b3 100%);display:flex;align-items:center;justify-content:center}
+.card{background:linear-gradient(145deg,#fffffff7,#e9faffef);border:1px solid #fff;border-radius:24px;padding:25px;width:min(500px,92vw);text-align:center;color:#31596b;box-shadow:0 22px 60px rgba(12,73,104,.2);max-height:90vh;overflow:auto}
+#start .card h1{color:#398ca1;font-size:clamp(30px,5vw,48px);text-shadow:0 3px 0 #c5edf5}
+.choice{border:2px solid #b7dfe5;background:white;color:#39798a;border-radius:12px;padding:9px 13px;margin:4px}
+.choice.active{background:#62b5c5;color:white}
+#result{pointer-events:auto;position:fixed;inset:0;background:rgba(255,255,255,.85);display:flex;align-items:center;justify-content:center;z-index:9;transition:background .35s ease}
+#result.fail-overlay{background:rgba(3,12,24,.92)}
+#result.fail-overlay .card{background:linear-gradient(145deg,#1b2c3b,#0f1c28);color:#eef8ff;border-color:rgba(255,120,135,.45)}
+#result.fail-overlay .card h1{color:#ff7b89;text-shadow:none}
+#lobbyPanel{pointer-events:auto;position:fixed;top:12px;right:12px;z-index:5;width:min(320px,90vw);max-height:85vh;overflow:auto}
+#lobbyPanel .card{width:100%;padding:16px}
+button:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(.5)}
+#lobbyToggle{pointer-events:auto;position:fixed;right:12px;top:12px;z-index:6}
+#toast{position:absolute;top:85px;left:50%;transform:translateX(-50%);z-index:7;display:none;white-space:nowrap;font-weight:800;border-radius:999px;padding:12px 22px;color:#075a78;box-shadow:0 8px 25px #064e6a30}
+#touch{pointer-events:auto;position:absolute;right:10px;bottom:10px;display:none}
+#touch button{border:0;border-radius:10px;background:#ffffffcc;padding:12px;margin:2px;color:#31596b;box-shadow:0 4px 12px #174d6530;font-weight:800}
+@media(pointer:coarse){#touch{display:block}}
+:root{color-scheme:light}
+</style>
+</head>
+<body>
+
+<div id="start">
+ <div class="card">
+  <h1>🐠 海洋大冒險</h1>
+  <h3>Ocean Adventure</h3>
+  <p>一場守護海洋的冒險，即將展開！</p>
+  <button class="action" id="startBtn">閱讀冒險故事</button>
+ </div>
+</div>
+
+<div id="ui">
+ <div id="top">
+  <div class="panel">🪙 金幣：<span id="coins">0</span></div>
+  <div class="panel">💎 寶石：<span id="gems">0</span></div>
+  <div class="panel">🌊 <span id="levelName">陽光沙灘</span></div>
+  <div class="panel">關卡 <span id="stage">1</span>/5</div>
+  <div class="panel">答對 <span id="correct">0</span>/5</div>
+  <div class="panel">答錯 <span id="wrong">0</span>/3</div>
+ </div>
+
+ <div id="help" class="panel">
+  WASD／方向鍵：移動（排球時也可自由移動）<br>
+  空白鍵／E：互動、接球<br>
+  Shift：下潛
+ </div>
+
+ <div id="toast" class="panel"></div>
+
+ <div id="dialog" class="panel hidden">
+  <h2 id="dialogTitle"></h2>
+  <p id="dialogText"></p>
+  <div id="dialogButtons"></div>
+
+  <div id="dolphinHintBar" class="hidden">
+   <div class="dolphin-header">
+    <div class="dolphin-npc">
+     <div class="dolphin-avatar">🐬</div>
+     <span>海洋小海豚（提示角色）</span>
+    </div>
+    <button class="dolphin-btn" id="toggleDolphinHintBtn" type="button">聽聽海豚提示</button>
+   </div>
+   <p id="dolphinHintText" class="hidden"></p>
+  </div>
+
+  <button class="action" id="closeBtn">先不要</button>
+ </div>
+
+ <div id="result" class="hidden">
+  <div class="card" id="resultCard"></div>
+ </div>
+
+ <div id="lobbyPanel" class="hidden">
+  <div class="card">
+   <h3>🏖️ 沙灘裝備設定</h3>
+   <p>請先完成三項裝備選擇，才能開始移動喔！</p>
+   <h4>選擇性別</h4>
+   <button class="choice" data-gender="boy">男生</button>
+   <button class="choice" data-gender="girl">女生</button>
+   <h4>選擇蛙鏡</h4>
+   <button class="choice" data-mask="normal">普通蛙鏡</button>
+   <button class="choice" data-mask="shine">閃亮蛙鏡</button>
+   <h4>選擇泳衣</h4>
+   <button class="choice" data-clothes="suit">潛水衣</button>
+   <button class="choice" data-clothes="shorts">泳褲</button>
+   <button class="choice" data-clothes="swim">泳裝</button>
+   <p id="setupHint">尚未完成：性別、蛙鏡、泳衣</p>
+   <p><button class="action" id="finishSetup" disabled>完成設定，開始探索</button></p>
+  </div>
+ </div>
+
+ <button id="lobbyToggle" class="action hidden">⚙️ 裝備設定</button>
+
+ <div id="touch">
+  <div><button data-key="w">⬆</button></div>
+  <button data-key="a">⬅</button>
+  <button data-key="s">⬇</button>
+  <button data-key="d">➡</button>
+  <button id="touchSpace">互動／擊球</button>
+ </div>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const $=id=>document.getElementById(id);
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x91d7e4);
+scene.fog=new THREE.Fog(0x91d7e4,28,75);
+
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,150);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xd9f8ff,0x527d68,2));
+const sunlight=new THREE.DirectionalLight(0xffffff,2);
+sunlight.position.set(-8,15,8);
+scene.add(sunlight);
+
+const worldRoot=new THREE.Group();
+scene.add(worldRoot);
+
+const player=new THREE.Group();
+scene.add(player);
+
+let difficulty='easy';
+let gender=null;
+let maskStyle=null;
+let clothes=null;
+let setupComplete=false;
+
+let coins=0,gems=0;
+let stage=1,questionIndex=0;
+let correct=0,wrong=0;
+
+let gameStarted=false;
+let inLobby=false;
+let dialogOpen=false;
+let shorePrompted=false;
+
+let rewardClaimed=false;
+let completedDifficulties=[];
+let finishedStages={easy:[],medium:[],hard:[]};
+
+let volleyballBall=null;
+let volleyballCoach=null;
+let volleyballState='idle';
+let volleyballHits=0;
+let volleyballTarget=new THREE.Vector3();
+let volleyballTimer=0;
+let volleyballCountdownShown=-1;
+let volleyballFlightStart=new THREE.Vector3();
+let volleyballFlightTimer=0;
+let volleyballFlightDuration=1.5;
+let volleyballFlightArc=1.5;
+
+const keys={};
+const fishList=[];
+const interactableNPCs=[];
+
+const difficultyNames={easy:'簡單模式',medium:'普通模式',hard:'困難模式'};
+const levelNames={easy:'可愛珊瑚礁海域',medium:'海底古文明遺跡',hard:'神祕深海'};
+const rewards={easy:{coin:2,gem:1},medium:{coin:3,gem:2},hard:{coin:4,gem:3}};
+
+const questionBank={
+easy:[
+[['小丑魚最常和哪種生物生活在一起？',['海葵','鯊魚','水母'],0],['海豚屬於哪一類動物？',['魚類','哺乳類','爬蟲類'],1],['海龜用什麼呼吸？',['鰓','皮膚','肺'],2],['海洋中最大的動物是？',['海豚','藍鯨','海龜'],1],['珊瑚礁主要由什麼生物形成？',['珊瑚蟲','海草','沙子'],0]],
+[['章魚有幾隻腕？',['六隻','八隻','十隻'],1],['海星通常有幾隻腕？',['五隻','兩隻','八隻'],0],['鯊魚主要用什麼呼吸？',['肺','鰓','皮膚'],1],['海馬由哪一方負責懷孕？',['雄性','雌性','兩者都不會'],0],['海豚用什麼方式互相溝通？',['聲音','顏色','氣味'],0]],
+[['水母身體大部分是什麼？',['骨頭','水分','毛髮'],1],['海龜的外殼有什麼作用？',['保護身體','游泳呼吸','製造食物'],0],['海草屬於哪一種生物？',['植物','魚類','哺乳類'],0],['浮游植物能進行什麼作用？',['光合作用','冬眠','飛行'],0],['小丑魚身上常見什麼顏色？',['橘白色','紫綠色','全黑色'],0]],
+[['鯨魚是魚類嗎？',['是','不是，是哺乳類','是爬蟲類'],1],['海洋生物的棲息地稱為？',['生態環境','沙漠','高山'],0],['海豚需要浮出水面做什麼？',['呼吸','喝海水','曬殼'],0],['海洋垃圾可能傷害誰？',['海洋生物','只有植物','只有岩石'],0],['海水通常呈現什麼味道？',['甜味','鹹味','苦味'],1]],
+[['海龜通常在哪裡產卵？',['沙灘','深海岩石','珊瑚內'],0],['珊瑚礁可以提供什麼？',['生物棲地','汽油','淡水'],0],['海星屬於哪一類動物？',['棘皮動物','哺乳動物','鳥類'],0],['海豚游泳主要使用什麼？',['尾鰭','腳掌','翅膀'],0],['保護海洋最好的行為是？',['減少塑膠使用','亂丟垃圾','破壞珊瑚'],0]]
+],
+medium:[
+[['珊瑚主要屬於哪一類生物？',['腔腸動物','魚類','植物'],0],['海草床的重要功能是？',['提供生物棲地','增加垃圾','讓海水變熱'],0],['食物鏈中的生產者通常是？',['浮游植物','海豚','鯊魚'],0],['海龜回到沙灘通常是為了？',['產卵','冬眠','捕魚'],0],['塑膠垃圾可能造成什麼問題？',['傷害海洋生物','改善水質','增加珊瑚'],0]],
+[['海洋食物網中的消費者是？',['海洋動物','陽光','水'],0],['紅樹林能提供什麼功能？',['保護海岸','增加污染','減少棲地'],0],['浮游植物主要利用什麼製造養分？',['陽光','石頭','塑膠'],0],['珊瑚與共生藻類的關係是？',['互利共生','完全無關','捕食關係'],0],['海洋保育的目的為何？',['維護生態平衡','增加垃圾','破壞棲地'],0]],
+[['海洋中的氧氣有部分來自？',['浮游植物','塑膠袋','海底岩石'],0],['海洋生物多樣性代表？',['生物種類豐富','只有一種生物','沒有生物'],0],['過度捕撈可能導致？',['魚類數量下降','海洋變淡','珊瑚增加'],0],['海洋保護區主要保護什麼？',['生態與棲地','漁船設備','海水顏色'],0],['海洋污染可能來自？',['生活廢水','月亮','海風'],0]],
+[['海洋中的頂級掠食者可能是？',['鯊魚','浮游植物','海草'],0],['海洋暖化可能影響？',['珊瑚生態','地球自轉','月球大小'],0],['珊瑚白化代表？',['失去共生藻類或色素','珊瑚變成魚','長出翅膀'],0],['海洋生態系包含？',['生物與環境','只有魚類','只有海水'],0],['減少漁業混獲可以？',['降低非目標生物傷亡','增加垃圾','破壞海草'],0]],
+[['海洋中的分解者有什麼作用？',['分解有機物','製造塑膠','捕食鯨魚'],0],['海洋酸化可能影響？',['貝類與珊瑚','山脈高度','鳥類羽毛'],0],['海洋生物遷徙可能與什麼有關？',['覓食與繁殖','追逐汽車','尋找道路'],0],['永續漁業重視什麼？',['資源長期利用','一次捕光','破壞棲地'],0],['海洋保育需要誰參與？',['所有人','只有魚類','只有船長'],0]]
+],
+hard:[
+[['海洋酸化主要與哪種氣體增加有關？',['氧氣','二氧化碳','氮氣'],1],['珊瑚白化常與什麼有關？',['海水溫度升高','月光變亮','海水沒有鹽'],0],['深海生物發光可能具有什麼功能？',['溝通或吸引獵物','製造氧氣','降低鹽度'],0],['紅樹林的重要功能之一是？',['保護海岸','增加垃圾','加熱海水'],0],['海洋保護區的目的為何？',['保護生態','增加捕撈','禁止生物移動'],0]],
+[['海洋碳匯主要代表？',['吸收並儲存碳','製造塑膠','增加鹽分'],0],['海洋暖化可能造成什麼現象？',['生物分布改變','海水消失','海洋停止流動'],0],['珊瑚礁生態系的關鍵特徵是？',['高生物多樣性','完全沒有生物','只有單一魚種'],0],['海洋缺氧區可能造成？',['生物生存受限','魚類變多','海水變甜'],0],['海洋微塑膠可能進入哪裡？',['食物網','月球','地底岩漿'],0]],
+[['洋流會影響什麼？',['熱量與養分分布','地球大小','月球軌道'],0],['海洋酸化會降低什麼？',['碳酸根離子可利用程度','海洋深度','日照時間'],0],['海洋生態系的韌性代表？',['面對變化的恢復能力','海水透明度','魚類體型'],0],['珊瑚礁受到沉積物覆蓋可能？',['影響生長','增加光照','加速繁殖'],0],['生物多樣性降低可能造成？',['生態系穩定性下降','海水變甜','潮汐停止'],0]],
+[['海洋熱浪指的是？',['海水溫度異常偏高','海面結冰','海水完全靜止'],0],['海洋保育中的棲地復育是？',['改善受損環境','增加污染','捕捉所有生物'],0],['過度捕撈可能造成？',['食物網失衡','海水變淡','珊瑚全部長大'],0],['海洋中的初級生產力主要來自？',['光合作用與化學合成','塑膠分解','海浪撞擊'],0],['海洋環境監測可以協助？',['掌握環境變化','製造垃圾','阻止潮汐'],0]],
+[['海洋保護的核心概念是？',['永續利用與生態維護','不研究海洋','大量捕撈'],0],['氣候變遷可能影響海平面，原因之一是？',['海水熱膨脹','海水變石頭','月球縮小'],0],['海洋生態系服務包含？',['食物與氣候調節','只有娛樂','只有交通'],0],['外來入侵種可能造成？',['原生生態受影響','海水變甜','潮汐停止'],0],['海洋科學研究需要？',['觀測與資料分析','只靠猜測','不需證據'],0]]
+]
+};
+
+const questionHintMap={
+ '小丑魚最常和哪種生物生活在一起？':'想想牠躲在有觸手的生物裡才不會被天敵發現喔！',
+ '海豚屬於哪一類動物？':'牠需要浮出水面呼吸，而且是胎生哺乳類。',
+ '海龜用什麼呼吸？':'牠會在沙灘產卵，和陸地動物一樣用肺換氣。',
+ '海洋中最大的動物是？':'牠是巨型鬚鯨，不是魚類喔！',
+ '珊瑚礁主要由什麼生物形成？':'牠們會分泌石灰質骨骼，慢慢堆疊成礁體。',
+ '珊瑚主要屬於哪一類生物？':'和海葵、水母同屬刺胞／腔腸動物門。',
+ '珊瑚白化代表？':'海水溫度升高時，共生藻類或色素流失的現象。',
+ '海洋酸化主要與哪種氣體增加有關？':'與工廠和交通排放的溫室氣體溶入海水有關。',
+ '海洋碳匯主要代表？':'就像海綿一樣，把大氣中的碳吸收並儲存起來。'
+};
+
+function getQuestionHint(q){
+ if(questionHintMap[q[0]])return questionHintMap[q[0]];
+ const fallback={
+  easy:'觀察生物的身體構造與棲息環境，正確答案通常最符合自然特性。',
+  medium:'從食物鏈、棲地保護與生態平衡的角度來判斷。',
+  hard:'結合海洋科學觀測與氣候變遷對系統的影響來思考。'
+ };
+ return fallback[difficulty];
+}
+
+function mat(color,emissive=0){return new THREE.MeshStandardMaterial({color,roughness:.8,emissive});}
+function sphere(parent,x,y,z,r,color){const o=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),mat(color));o.position.set(x,y,z);parent.add(o);return o;}
+function box(parent,x,y,z,w,h,d,color){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));o.position.set(x,y,z);parent.add(o);return o;}
+function cylinder(parent,x,y,z,r1,r2,h,color){const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,12),mat(color));o.position.set(x,y,z);parent.add(o);return o;}
+function disposeObject(obj){
+ obj.traverse(c=>{
+  if(c.geometry)c.geometry.dispose();
+  if(c.material){
+   if(Array.isArray(c.material))c.material.forEach(m=>m.dispose());
+   else c.material.dispose();
+  }
+ });
+}
+function clearWorld(){
+ while(worldRoot.children.length){
+  const child=worldRoot.children[0];
+  worldRoot.remove(child);
+  disposeObject(child);
+ }
+ fishList.length=0;interactableNPCs.length=0;volleyballBall=null;volleyballCoach=null;volleyballState='idle';
+}
+function updateCurrency(){
+ $('coins').textContent=coins;
+ $('gems').textContent=gems;
+ $('stage').textContent=stage;
+ $('correct').textContent=correct;
+ $('wrong').textContent=wrong;
+}
+function showToast(message){const t=$('toast');t.textContent=message;t.style.display='block';clearTimeout(t.timer);t.timer=setTimeout(()=>t.style.display='none',2300);}
+function setDolphinHint(hintText=''){
+ const bar=$('dolphinHintBar');
+ const textEl=$('dolphinHintText');
+ const btn=$('toggleDolphinHintBtn');
+ if(!hintText){
+  bar.classList.add('hidden');
+  textEl.classList.add('hidden');
+  textEl.textContent='';
+  return;
+ }
+ bar.classList.remove('hidden');
+ textEl.classList.add('hidden');
+ textEl.textContent=`🐬 小海豚說：${hintText}`;
+ btn.textContent='聽聽海豚提示';
+}
+function showDialog(title,content,buttons=[],showClose=true,hintText=''){
+ dialogOpen=true;$('dialogTitle').textContent=title;$('dialogText').textContent=content;
+ const area=$('dialogButtons');area.innerHTML='';
+ buttons.forEach(item=>{
+  const btn=document.createElement('button');btn.className=item.answer?'answer':'action';btn.textContent=item.text;
+  btn.addEventListener('click',item.action);area.appendChild(btn);
+ });
+ setDolphinHint(hintText);
+ $('closeBtn').style.display=showClose?'inline-block':'none';$('dialog').classList.remove('hidden');
+}
+function closeDialog(){dialogOpen=false;setDolphinHint('');$('dialog').classList.add('hidden');}
+$('closeBtn').addEventListener('click',closeDialog);
+$('toggleDolphinHintBtn').addEventListener('click',()=>{
+ const textEl=$('dolphinHintText');
+ const btn=$('toggleDolphinHintBtn');
+ const willShow=textEl.classList.contains('hidden');
+ textEl.classList.toggle('hidden',!willShow);
+ btn.textContent=willShow?'收起提示':'聽聽海豚提示';
+});
+
+function playOpening(){
+ const overlay=document.createElement('div');
+ overlay.style.cssText='position:fixed;inset:0;z-index:20;background:radial-gradient(circle at 50% 45%,#c9f8ff 0%,#70d8ef 48%,#168ebd 100%);overflow:hidden;pointer-events:none';
+ document.body.appendChild(overlay);
+ const title=document.createElement('div');
+ title.textContent='🌊 OCEAN ADVENTURE 🌊';
+ title.style.cssText='position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);width:100%;text-align:center;color:white;font-size:clamp(25px,5vw,52px);font-weight:900;letter-spacing:3px;text-shadow:0 4px 18px #075b83,0 0 28px #fff;';
+ overlay.appendChild(title);
+ for(let i=0;i<75;i++){
+  const b=document.createElement('span');
+  const size=18+Math.random()*48,duration=2.8+Math.random()*3.2,delay=Math.random()*1.8;
+  b.style.cssText=`position:absolute;bottom:-90px;left:${Math.random()*100}%;width:${size}px;height:${size}px;border:3px solid rgba(255,255,255,.95);border-radius:50%;background:radial-gradient(circle at 28% 24%,rgba(255,255,255,.98) 0 7%,rgba(220,251,255,.62) 15%,rgba(79,204,239,.18) 58%,rgba(255,255,255,.38) 100%);opacity:${.72+Math.random()*.28};animation:riseBig ${duration}s ${delay}s ease-in forwards;`;
+  overlay.appendChild(b);
+ }
+ const style=document.createElement('style');
+ style.textContent='@keyframes riseBig{0%{transform:translate3d(0,0,0) scale(.65);opacity:0}12%{opacity:1}85%{opacity:.95}100%{transform:translate3d(35px,-120vh,0) scale(1.2);opacity:0}}';
+ document.head.appendChild(style);
+ setTimeout(()=>{overlay.remove();style.remove();},6500);
+}
+playOpening();
+
+function createPlayer(){
+ while(player.children.length){const child=player.children[0];player.remove(child);disposeObject(child);}
+ const skin=gender==='girl'?0xffd1b8:0xf0c39e,hairColor=0x4b2920;
+ const suitColor=clothes==='shorts'?0x2689bd:clothes==='swim'?0xe77aa8:0x168f9c;
+ const body=sphere(player,0,.65,0,.38,suitColor);body.scale.set(.8,1.25,.55);
+ sphere(player,0,1.35,0,.35,skin);
+ const hair=sphere(player,0,1.53,-.03,.36,hairColor);hair.scale.set(1,.55,.9);
+ if(gender==='girl'){sphere(player,-.3,1.1,-.08,.15,hairColor).scale.set(.7,2,1);sphere(player,.3,1.1,-.08,.15,hairColor).scale.set(.7,2,1);}
+ sphere(player,-.12,1.38,.29,.035,0x222222);sphere(player,.12,1.38,.29,.035,0x222222);
+ const arm1=cylinder(player,-.42,.65,0,.09,.09,.55,skin);arm1.rotation.z=.3;
+ const arm2=cylinder(player,.42,.65,0,.09,.09,.55,skin);arm2.rotation.z=-.3;
+ cylinder(player,-.16,.15,0,.1,.1,.45,skin);cylinder(player,.16,.15,0,.1,.1,.45,skin);
+ box(player,0,1.43,.31,.48,.13,.08,maskStyle==='shine'?0x8c6cff:0x222222);
+}
+
+function createNPC(x,z,name,type='quiz'){
+ const npc=new THREE.Group();
+ sphere(npc,0,.7,0,.34,0xffcba8);sphere(npc,0,.9,-.08,.35,0x493126);
+ sphere(npc,0,.25,0,.42,type==='coach'?0xffa43a:0x36a6ad);
+ sphere(npc,-.12,.72,.29,.035,0x222222);sphere(npc,.12,.72,.29,.035,0x222222);
+ npc.position.set(x,-2,z);npc.userData={name,type};
+ worldRoot.add(npc);interactableNPCs.push(npc);return npc;
+}
+
+function buildBeachLobby(){
+ setupComplete=false;clearWorld();inLobby=true;shorePrompted=false;
+ scene.background=new THREE.Color(0x8edcff);scene.fog=new THREE.Fog(0x8edcff,35,90);
+ const sand=new THREE.Mesh(new THREE.PlaneGeometry(90,90),mat(0xf1d49a));sand.rotation.x=-Math.PI/2;sand.position.y=-2;worldRoot.add(sand);
+ const ocean=new THREE.Mesh(new THREE.PlaneGeometry(90,35),mat(0x269bd0));ocean.rotation.x=-Math.PI/2;ocean.position.set(0,-1.92,-27);worldRoot.add(ocean);
+ sphere(worldRoot,15,13,-35,3,0xffe58a);
+ function palm(x,z){const tree=new THREE.Group();cylinder(tree,0,1.4,0,.25,.18,3,0x96602f);for(let i=0;i<7;i++){const leaf=box(tree,0,3,0,.18,.08,2.2,0x238b50);leaf.rotation.y=i*Math.PI/3.5;}tree.position.set(x,-2,z);worldRoot.add(tree);}
+ palm(-13,-2);palm(13,2);palm(-17,12);palm(17,13);
+ function umbrella(x,z,color){const group=new THREE.Group();cylinder(group,0,.9,0,.05,.05,1.8,0xeeeeee);const top=new THREE.Mesh(new THREE.ConeGeometry(1.5,.55,12),mat(color));top.position.y=1.9;group.add(top);group.position.set(x,-2,z);worldRoot.add(group);}
+ umbrella(-7,5,0xff7e8a);umbrella(8,7,0x4d9de0);umbrella(15,-2,0xffd05a);
+ for(let i=0;i<20;i++)sphere(worldRoot,(Math.random()-.5)*35,-1.88,(Math.random()-.5)*25,.08,0xffe8d6);
+ const courtBase=new THREE.Mesh(new THREE.BoxGeometry(14,.16,10),mat(0xe7b96e));courtBase.position.set(0,-1.91,15);worldRoot.add(courtBase);
+ const courtInner=new THREE.Mesh(new THREE.BoxGeometry(12.8,.035,8.8),mat(0xd88d50));courtInner.position.set(0,-1.81,15);worldRoot.add(courtInner);
+ const lineY=-1.77;
+ [[0,lineY,10.8,.055,.12],[0,lineY,19.2,.055,.12],[-6.4,lineY,15,.12,8.4],[6.4,lineY,15,.12,8.4],[0,lineY,15,.08,8.4]].forEach(([x,y,z,w,d])=>{const line=new THREE.Mesh(new THREE.BoxGeometry(w,.025,d),mat(0xffffff));line.position.set(x,y,z);worldRoot.add(line);});
+ for(const x of [-4.2,4.2]){cylinder(worldRoot,x,-.85,15,.07,.07,1.85,0xf8fbff);sphere(worldRoot,x,.1,15,.12,0xffd45c);}
+ const net=new THREE.Mesh(new THREE.PlaneGeometry(8.2,1.35,24,8),new THREE.MeshStandardMaterial({color:0x173f50,wireframe:true,transparent:true,opacity:.78,side:THREE.DoubleSide}));
+ net.position.set(0,-.92,15);worldRoot.add(net);
+ box(worldRoot,0,-.19,15,8.3,.09,.13,0xffffff);box(worldRoot,0,-1.58,15,8.3,.07,.13,0xffffff);
+ volleyballBall=sphere(worldRoot,0,-1.2,15,.36,0xffffff);
+ volleyballBall.userData.startY=-1.2;
+ volleyballCoach=createNPC(2,17,'排球教練','coach');
+ box(volleyballCoach,0,.28,.02,.55,.48,.48,0xff8b32);
+ box(worldRoot,0,.2,9.5,8,.28,.3,0x126d91);
+ createNPC(3,-3,'海灘導覽員','beach');createNPC(7,5,'海洋研究員','beach');
+ player.position.set(0,-2,5);$('levelName').textContent='陽光沙灘';
+ camera.position.set(0,5,13);camera.lookAt(0,0,0);$('lobbyToggle').classList.remove('hidden');
+}
+
+function openBeachNPCChoice(npc){
+ if(npc.userData.type==='coach'){
+  showDialog('🏐 排球教練','歡迎來到排球場！要不要和我來一場排球對打？\n你需要自己移動到球的位置，等球靠近時按空白鍵接球。成功來回三次就能完成挑戰！',
+   [{text:'好啊！我要打排球',action:startVolleyball},{text:'今天先不打',action:closeDialog}]);
+ }else{
+  showDialog(npc.userData.name,'你好！歡迎來到海灘。靠近海邊就能開始海底冒險！',[{text:'知道了',action:closeDialog}]);
+ }
+}
+function startVolleyball(){
+ showDialog('🏐 準備開始了嗎？','請先站到球場上，準備好用 WASD／方向鍵移動位置。\n按下「我準備好了」後，會有 5 秒時間讓你移動到接球位置，倒數結束教練才會發球。',
+  [{text:'我準備好了！',action:beginVolleyball},{text:'我還要準備一下',action:()=>{closeDialog();showToast('沒問題！準備好後，在排球場內按空白鍵即可重新開始。');}}],false);
+}
+function beginVolleyball(){
+ closeDialog();if(!volleyballBall||!volleyballCoach)return;
+ volleyballHits=0;volleyballState='positioning';volleyballTimer=0;volleyballCountdownShown=-1;
+ volleyballBall.position.set(volleyballCoach.position.x,-1.2,volleyballCoach.position.z);
+ showToast('🏐 準備時間 5 秒！可以用 WASD／方向鍵在球場內自由移動！');
+}
+const COURT_X_MIN=-6.0,COURT_X_MAX=6.0,COURT_Z_MIN=10.7,COURT_Z_MAX=19.3;
+function randomCourtTarget(){return new THREE.Vector3(THREE.MathUtils.randFloat(-5.6,5.6),THREE.MathUtils.randFloat(-.75,.25),THREE.MathUtils.randFloat(10.9,14.65));}
+function launchBallToPlayer(){
+ if(!volleyballBall||!volleyballCoach)return;
+ volleyballTarget.copy(randomCourtTarget());
+ volleyballBall.position.set(volleyballCoach.position.x,-.35,volleyballCoach.position.z);
+ volleyballFlightStart.copy(volleyballBall.position);
+ volleyballFlightDuration=THREE.MathUtils.clamp(volleyballBall.position.distanceTo(volleyballTarget)/7.2,1.0,2.1);
+ volleyballFlightTimer=0;volleyballFlightArc=THREE.MathUtils.randFloat(1.1,2.1);volleyballState='toPlayer';volleyballTimer=0;
+ showToast('🏐 教練發球！快追上去接球！');
+}
+function launchBallToCoach(){
+ if(!volleyballBall||!volleyballCoach)return;
+ volleyballTarget.set(volleyballCoach.position.x,-1.2,volleyballCoach.position.z);
+ volleyballFlightStart.copy(volleyballBall.position);
+ volleyballFlightDuration=THREE.MathUtils.clamp(volleyballBall.position.distanceTo(volleyballTarget)/8,0.7,1.8);
+ volleyballFlightTimer=0;volleyballFlightArc=.8;volleyballState='toCoach';volleyballTimer=0;
+ showToast('接球成功！球已打回教練方向！');
+}
+function updateVolleyball(dt){
+ if(!volleyballBall||volleyballState==='idle')return;
+ volleyballTimer+=dt;
+ if(volleyballState==='positioning'){
+  const remaining=Math.max(0,Math.ceil(5-volleyballTimer));
+  if(remaining!==volleyballCountdownShown){volleyballCountdownShown=remaining;showToast(`🏐 請移動到接球位置！倒數 ${remaining} 秒`);}
+  if(volleyballTimer>=5)launchBallToPlayer();return;
+ }
+ if(volleyballState==='coachServe'){launchBallToPlayer();return;}
+ if(volleyballState==='toPlayer'){
+  volleyballFlightTimer+=dt;
+  const t=THREE.MathUtils.clamp(volleyballFlightTimer/volleyballFlightDuration,0,1);
+  volleyballBall.position.lerpVectors(volleyballFlightStart,volleyballTarget,t);
+  volleyballBall.position.y+=Math.sin(Math.PI*t)*volleyballFlightArc;
+  if(t>=1){volleyballState='waitingPlayer';volleyballTimer=0;showToast('🏐 球落在球場上了！移動到球旁邊，按空白鍵接球！');}
+  return;
+ }
+ if(volleyballState==='waitingPlayer'){if(volleyballTimer>2.8)missVolleyball();return;}
+ if(volleyballState==='toCoach'){
+  volleyballFlightTimer+=dt;
+  const t=THREE.MathUtils.clamp(volleyballFlightTimer/volleyballFlightDuration,0,1);
+  volleyballBall.position.lerpVectors(volleyballFlightStart,volleyballTarget,t);
+  volleyballBall.position.y+=Math.sin(Math.PI*t)*volleyballFlightArc;
+  if(t>=1){
+   volleyballHits++;
+   if(volleyballHits>=3)finishVolleyball();
+   else{volleyballState='coachReturn';volleyballTimer=0;showToast(`成功來回 ${volleyballHits}/3！教練準備再次發球！`);}
+  }
+  return;
+ }
+ if(volleyballState==='coachReturn'&&volleyballTimer>1)launchBallToPlayer();
+}
+function tryCatchVolleyball(){
+ if(volleyballState!=='waitingPlayer'&&volleyballState!=='toPlayer')return;
+ const handPosition=new THREE.Vector3(player.position.x,player.position.y+1.05,player.position.z);
+ if(handPosition.distanceTo(volleyballBall.position)>1.45){showToast('還沒到球的位置！用 WASD／方向鍵追上球，再按空白鍵接球！');return;}
+ volleyballState='playerHit';launchBallToCoach();
+}
+function missVolleyball(){
+ if(volleyballState==='idle')return;
+ volleyballState='idle';volleyballHits=0;
+ if(volleyballBall)volleyballBall.position.set(0,-1.2,15);
+ showDialog('排球漏接！','這次沒有成功接到球，再試一次吧！',[{text:'重新開始排球',action:startVolleyball},{text:'暫時離開',action:closeDialog}],false);
+}
+function finishVolleyball(){
+ volleyballState='idle';coins+=10;updateCurrency();
+ showDialog('🏐 排球挑戰完成！','太棒了！你成功與教練來回對打三次，獲得 10 枚金幣！',[{text:'繼續探索',action:closeDialog}],false);
+}
+
+function showDifficultyChoice(){
+ showDialog('選擇挑戰難度','選擇適合自己的海底冒險難度！',[
+  {text:'簡單模式',action:()=>selectDifficulty('easy')},
+  {text:'普通模式',action:()=>selectDifficulty('medium')},
+  {text:'困難模式',action:()=>selectDifficulty('hard')}
+ ],false);
+}
+function selectDifficulty(level){
+ difficulty=level;stage=1;questionIndex=0;correct=0;wrong=0;rewardClaimed=false;
+ startNewLevel();
+}
+function askStartChallenge(){
+ if(shorePrompted||!inLobby)return;
+ shorePrompted=true;
+ showDialog('準備好冒險了嗎？','前方就是神祕海洋，要不要開始海底挑戰？',[
+  {text:'開始挑戰',action:showDifficultyChoice},
+  {text:'再探索一下',action:()=>{closeDialog();shorePrompted=false;}}
+ ]);
+}
+function makeFloor(color){const floor=new THREE.Mesh(new THREE.PlaneGeometry(60,60),mat(color));floor.rotation.x=-Math.PI/2;floor.position.y=-5;worldRoot.add(floor);}
+function createCoral(x,y,z,color){const coral=new THREE.Group();for(let i=0;i<5;i++){const b=cylinder(coral,(Math.random()-.5)*.5,.5+Math.random()*.5,(Math.random()-.5)*.5,.12,.08,.9,color);b.rotation.z=(Math.random()-.5)*.8;}coral.position.set(x,y,z);worldRoot.add(coral);}
+function createSeaweed(x,y,z){const g=new THREE.Group();for(let i=0;i<4;i++){const l=box(g,(Math.random()-.5)*.3,.8,0,.12,1.6,.08,0x269b62);l.rotation.z=(Math.random()-.5)*.5;}g.position.set(x,y,z);worldRoot.add(g);}
+function createRock(x,y,z,size,color=0x647b83){const r=sphere(worldRoot,x,y,z,size,color);r.scale.set(1,.65,.8);return r;}
+
+function buildCoralReef(){
+ scene.background=new THREE.Color(0x087fa9);scene.fog=new THREE.Fog(0x087fa9,25,65);makeFloor(0xc9b98d);
+ for(let i=0;i<25;i++)createCoral((Math.random()-.5)*40,-4.3,(Math.random()-.5)*40,[0xff6b75,0xffb347,0x9d80e8,0xf47ac0][i%4]);
+ for(let i=0;i<35;i++)createSeaweed((Math.random()-.5)*42,-4.5,(Math.random()-.5)*42);
+ for(let i=0;i<20;i++)createRock((Math.random()-.5)*42,-4.2,(Math.random()-.5)*42,.5+Math.random()*1.2);
+}
+function buildRuins(){
+ scene.background=new THREE.Color(0x124b78);scene.fog=new THREE.Fog(0x124b78,25,70);makeFloor(0x8d9a9c);
+ for(let i=0;i<8;i++){const x=(i%4)*5-7.5,z=Math.floor(i/4)*8-4;cylinder(worldRoot,x,-2.5,z,.55,.55,5,0x9ca9a6);box(worldRoot,x,-.1,z,1.5,.5,1.5,0xb9c2bc);}
+ box(worldRoot,-10,-2.8,-7,1,4,12,0x899a9a);box(worldRoot,10,-2.8,-7,1,4,12,0x899a9a);box(worldRoot,0,-2.7,-10,5,.5,1,0x8a9999);
+ box(worldRoot,0,-3.7,3,2,1.2,1.2,0x9b6633);box(worldRoot,0,-3.1,3,2.1,.25,1.3,0xd7aa43);
+ for(let i=0;i<18;i++)createRock((Math.random()-.5)*40,-4.2,(Math.random()-.5)*40,.5+Math.random(),0x657b85);
+}
+function buildDeepSea(){
+ scene.background=new THREE.Color(0x071b42);scene.fog=new THREE.Fog(0x071b42,15,55);makeFloor(0x26364d);
+ for(let i=0;i<28;i++)createRock((Math.random()-.5)*45,-4.3,(Math.random()-.5)*45,.7+Math.random()*1.6,0x263c59);
+ for(let i=0;i<12;i++){
+  const jelly=new THREE.Group();const glow=sphere(jelly,0,0,0,.55,0x35d9e8);glow.material.emissive=new THREE.Color(0x168caa);
+  for(let j=0;j<5;j++){const t=cylinder(jelly,(j-2)*.13,-.65,0,.035,.02,1.3,0x48ddeb);t.material.emissive=new THREE.Color(0x168caa);}
+  jelly.position.set((Math.random()-.5)*35,Math.random()*5,(Math.random()-.5)*35);worldRoot.add(jelly);
+ }
+ for(let i=0;i<12;i++){const p=sphere(worldRoot,(Math.random()-.5)*40,-2.5,(Math.random()-.5)*40,.3,0x35d9e8);p.material.emissive=new THREE.Color(0x168caa);}
+}
+
+function createFish(x,y,z,color=0xffa33b){
+ const fish=new THREE.Group();sphere(fish,0,0,0,.35,color);const tail=box(fish,-.38,0,0,.35,.3,.08,color);tail.rotation.z=.4;
+ sphere(fish,.12,.1,.28,.045,0xffffff);sphere(fish,.13,.1,.32,.02,0x222222);
+ fish.position.set(x,y,z);fish.userData={startX:x,startY:y,startZ:z,phase:Math.random()*6,speed:.5+Math.random()};
+ worldRoot.add(fish);fishList.push(fish);return fish;
+}
+function createDolphin(x,y,z){const d=createFish(x,y,z,0x6cabc9);d.scale.set(1.7,.7,.8);}
+function createTurtle(x,y,z){const t=new THREE.Group();sphere(t,0,0,0,.5,0x3e7654);sphere(t,.5,0,.05,.2,0x79b878);t.position.set(x,y,z);worldRoot.add(t);fishList.push(t);t.userData={startX:x,startY:y,startZ:z,phase:Math.random()*6,speed:.4};}
+
+function buildWorld(){
+ clearWorld();inLobby=false;shorePrompted=false;
+ if(difficulty==='easy')buildCoralReef();else if(difficulty==='medium')buildRuins();else buildDeepSea();
+ createFish(-5,0,-5,0xffa33b);createFish(4,1,-8,0xffcf55);createFish(7,-1,5,0xff7a8a);
+ createDolphin(-8,2,3);createTurtle(8,-2,-5);
+ createNPC(3,-3,'海洋學家','quiz');createNPC(-5,2,'珊瑚研究員','quiz');createNPC(7,5,'海底探險家','quiz');
+ player.position.set(0,-1,8);$('levelName').textContent=levelNames[difficulty];$('lobbyToggle').classList.add('hidden');
+ camera.position.set(0,4,15);camera.lookAt(0,0,0);
+}
+
+function openChoice(npc){
+ showDialog(npc.userData.name,'你好！要不要回答一道海洋知識題目？答對可以獲得獎勵。',[
+  {text:'開始答題',action:()=>{closeDialog();askQuestion();}},
+  {text:'稍後再說',action:closeDialog}
+ ]);
+}
+function askQuestion(){
+ const q=questionBank[difficulty][stage-1][questionIndex];
+ if(!q){finishStage();return;}
+ showDialog(
+  `第 ${stage} 關｜第 ${questionIndex+1} 題`,
+  q[0],
+  q[1].map((option,i)=>({text:option,answer:true,action:()=>answerQuestion(i,q)})),
+  false,
+  getQuestionHint(q)
+ );
+}
+function answerQuestion(choice,q){
+ const isCorrect=choice===q[2];
+ if(isCorrect){correct++;coins+=5;}else{wrong++;}
+ updateCurrency();
+ closeDialog();
+
+ if(wrong>=3){
+  showFail();
+  return;
+ }
+
+ questionIndex++;
+ if(questionIndex>=5){finishStage();}
+ else{
+  showDialog(isCorrect?'回答正確！':'再接再厲！',
+   isCorrect?'太棒了！獲得 5 枚金幣。':`正確答案是：${q[1][q[2]]}。目前已答錯 ${wrong}/3 題，繼續加油！`,
+   [{text:'下一題',action:askQuestion}],false);
+ }
+}
+
+function showFail(){
+ const overlay=$('result');
+ overlay.classList.add('fail-overlay');
+ $('resultCard').innerHTML=`
+  <h1>💔 挑戰失敗！</h1>
+  <p>本關已答錯 ${wrong} 題（達 3 題上限），海洋之心暫時失去光芒。</p>
+  <h3>🪙 金幣：${coins}</h3>
+  <h3>💎 寶石：${gems}</h3>
+  <button class="action" id="failRetry">重新挑戰本關</button>
+  <button class="action" id="failBeach">返回沙灘</button>
+ `;
+ overlay.classList.remove('hidden');
+ $('failRetry').onclick=()=>{
+  overlay.classList.remove('fail-overlay');
+  overlay.classList.add('hidden');
+  questionIndex=0;correct=0;wrong=0;rewardClaimed=false;
+  updateCurrency();
+  showToast('重新挑戰本關！');
+ };
+ $('failBeach').onclick=()=>{
+  overlay.classList.remove('fail-overlay');
+  overlay.classList.add('hidden');
+  questionIndex=0;correct=0;wrong=0;rewardClaimed=false;
+  updateCurrency();
+  buildBeachLobby();
+ };
+}
+
+function finishStage(){
+ if(rewardClaimed)return;
+ rewardClaimed=true;
+ const reward=rewards[difficulty];
+ coins+=reward.coin;gems+=reward.gem;
+ if(!finishedStages[difficulty].includes(stage))finishedStages[difficulty].push(stage);
+ updateCurrency();
+ showDialog(`🎉 第 ${stage} 關完成！`,`本關答對 ${correct} 題、答錯 ${wrong} 題。\n獲得 ${reward.coin} 枚金幣及 ${reward.gem} 顆寶石！`,[
+  {text:stage<5?'繼續下一關':'完成本難度',action:()=>{
+   closeDialog();
+   if(stage<5){stage++;questionIndex=0;correct=0;wrong=0;rewardClaimed=false;updateCurrency();showToast(`準備進入第 ${stage} 關！`);}
+   else finishDifficulty();
+  }},
+  {text:'暫時離開，返回沙灘',action:()=>{closeDialog();buildBeachLobby();updateCurrency();showToast('已保留獎勵與通關紀錄！');}},
+  {text:'再玩一次本關',action:()=>{closeDialog();questionIndex=0;correct=0;wrong=0;updateCurrency();rewardClaimed=false;showToast('重新挑戰目前關卡！');}},
+  {text:'🌊 挑戰其他難度',action:showOtherDifficultyChoice}
+ ],false);
+}
+function showOtherDifficultyChoice(){
+ const otherLevels=['easy','medium','hard'].filter(level=>level!==difficulty);
+ showDialog('🌊 挑戰其他難度','請選擇想挑戰的難度！\n切換後會從該難度第 1 關開始。',[
+  ...otherLevels.map(level=>({text:difficultyNames[level],action:()=>{closeDialog();difficulty=level;stage=1;questionIndex=0;correct=0;wrong=0;rewardClaimed=false;startNewLevel();}})),
+  {text:'返回上一頁',action:()=>finishStage()}
+ ],false);
+}
+function finishDifficulty(){
+ if(!completedDifficulties.includes(difficulty))completedDifficulties.push(difficulty);
+ if(difficulty==='hard'){showFinal();return;}
+ showDialog('🏆 恭喜完成整個難度！',`你已經完成${difficultyNames[difficulty]}的五個關卡！\n要不要挑戰其他難度？`,[
+  {text:'挑戰其他難度',action:showOtherDifficultyChoice},
+  {text:'暫時不挑戰，返回沙灘',action:()=>{closeDialog();buildBeachLobby();updateCurrency();}}
+ ],false);
+}
+
+function showFinal(){
+ const overlay=$('result');
+ overlay.classList.remove('fail-overlay');
+ $('resultCard').innerHTML=`
+  <h1>🏆 恭喜完成海洋大冒險！</h1>
+  <p>你已經完成簡單、普通及困難三種難度！</p>
+  <h3>🪙 金幣：${coins}</h3>
+  <h3>💎 寶石：${gems}</h3>
+  <p>感謝你參與海洋知識挑戰！</p>
+  <button class="action" id="finalBeach">返回沙灘</button>
+  <button class="action" id="finalReplay">重新挑戰</button>
+ `;
+ overlay.classList.remove('hidden');
+ $('finalBeach').onclick=()=>{overlay.classList.add('hidden');buildBeachLobby();};
+ $('finalReplay').onclick=()=>{overlay.classList.add('hidden');difficulty='easy';stage=1;questionIndex=0;correct=0;wrong=0;startNewLevel();};
+}
+
+function startNewLevel(){
+ closeDialog();
+ const overlay=$('result');
+ overlay.classList.remove('fail-overlay');
+ overlay.classList.add('hidden');
+ stage=1;questionIndex=0;correct=0;wrong=0;rewardClaimed=false;
+ buildWorld();updateCurrency();
+ showToast(`${difficultyNames[difficulty]}開始！尋找海洋研究員回答問題。`);
+}
+function showHint(){
+ const hints={easy:'仔細觀察海洋生物的生活環境，答案可能藏在牠們的習性裡。',medium:'想想海洋生態與環境保護之間的關係。',hard:'試著從海洋科學與生態系統的角度思考。'};
+ showDialog('海豚小提示',hints[difficulty],[{text:'繼續探索',action:closeDialog}]);
+}
+
+const clock=new THREE.Clock();
+function movePlayer(dt){
+ if(!gameStarted||dialogOpen)return;
+ if(inLobby&&!setupComplete)return;
+ const speed=7;let dx=0,dz=0;
+ const volleyballMode=inLobby&&volleyballState!=='idle';
+ if(keys.w||keys.arrowup)dz-=1;if(keys.s||keys.arrowdown)dz+=1;
+ if(keys.a||keys.arrowleft)dx-=1;if(keys.d||keys.arrowright)dx+=1;
+ const len=Math.hypot(dx,dz);
+ if(len>0){dx/=len;dz/=len;player.position.x+=dx*speed*dt;player.position.z+=dz*speed*dt;player.rotation.y=Math.atan2(dx,dz);}
+ player.position.x=THREE.MathUtils.clamp(player.position.x,volleyballMode?COURT_X_MIN:-24,volleyballMode?COURT_X_MAX:24);
+ player.position.z=THREE.MathUtils.clamp(player.position.z,volleyballMode?COURT_Z_MIN:-24,volleyballMode?COURT_Z_MAX:24);
+ if(inLobby){player.position.y=-2;}
+ else{if(keys[' '])player.position.y+=speed*.5*dt;if(keys.shift)player.position.y-=speed*.5*dt;player.position.y=THREE.MathUtils.clamp(player.position.y,-4,7);}
+}
+function tryInteract(){
+ if(!gameStarted||dialogOpen)return;
+ if(inLobby){
+  if(volleyballState==='waitingPlayer'||volleyballState==='toPlayer'){tryCatchVolleyball();return;}
+  if(volleyballState!=='idle'){showToast('排球挑戰進行中，請注意球的位置！');return;}
+  const insideCourt=player.position.x>=-7&&player.position.x<=7&&player.position.z>=10&&player.position.z<=20;
+  if(insideCourt){const coach=interactableNPCs.find(npc=>npc.userData.type==='coach');openBeachNPCChoice(coach||{userData:{name:'排球教練',type:'coach'}});return;}
+ }
+ let nearest=null,minDistance=4.5;
+ interactableNPCs.forEach(npc=>{const d=player.position.distanceTo(npc.position);if(d<minDistance){minDistance=d;nearest=npc;}});
+ if(nearest){if(inLobby)openBeachNPCChoice(nearest);else if(nearest.userData.type==='quiz')openChoice(nearest);return;}
+ if(!inLobby){const dolphin=fishList.find(f=>player.position.distanceTo(f.position)<4);if(dolphin){showHint();return;}}
+ showToast('附近沒有可以互動的角色。');
+}
+
+window.addEventListener('keydown',e=>{const key=e.key.toLowerCase();keys[key]=true;if(key===' '){e.preventDefault();if(!e.repeat)tryInteract();}if(key==='e'&&!e.repeat)tryInteract();});
+window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+document.querySelectorAll('[data-key]').forEach(btn=>{const key=btn.dataset.key;btn.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true;});const release=()=>keys[key]=false;btn.addEventListener('pointerup',release);btn.addEventListener('pointerleave',release);btn.addEventListener('pointercancel',release);});
+$('touchSpace').addEventListener('click',tryInteract);
+
+function updateSetupStatus(){
+ const missing=[];
+ if(!gender)missing.push('性別');if(!maskStyle)missing.push('蛙鏡');if(!clothes)missing.push('泳衣');
+ $('setupHint').textContent=missing.length?`尚未完成：${missing.join('、')}`:'三項裝備都選好了！可以開始探索。';
+ $('finishSetup').disabled=missing.length>0;
+}
+document.querySelectorAll('[data-gender]').forEach(btn=>btn.addEventListener('click',()=>{gender=btn.dataset.gender;document.querySelectorAll('[data-gender]').forEach(b=>b.classList.remove('active'));btn.classList.add('active');updateSetupStatus();}));
+document.querySelectorAll('[data-mask]').forEach(btn=>btn.addEventListener('click',()=>{maskStyle=btn.dataset.mask;document.querySelectorAll('[data-mask]').forEach(b=>b.classList.remove('active'));btn.classList.add('active');updateSetupStatus();}));
+document.querySelectorAll('[data-clothes]').forEach(btn=>btn.addEventListener('click',()=>{clothes=btn.dataset.clothes;document.querySelectorAll('[data-clothes]').forEach(b=>b.classList.remove('active'));btn.classList.add('active');updateSetupStatus();}));
+updateSetupStatus();
+
+$('finishSetup').addEventListener('click',()=>{
+ if(!gender||!maskStyle||!clothes){updateSetupStatus();showToast('請先選好性別、蛙鏡和泳衣！');return;}
+ createPlayer();setupComplete=true;$('lobbyPanel').classList.add('hidden');
+ showToast('裝備完成！歡迎來到海灘，現在可以自由探索了。');
+});
+$('lobbyToggle').addEventListener('click',()=>{$('lobbyPanel').classList.toggle('hidden');});
+
+function updateCamera(dt){
+ const target=new THREE.Vector3(player.position.x,player.position.y+3.5,player.position.z+10);
+ camera.position.lerp(target,Math.min(1,dt*3));
+ camera.lookAt(player.position.x,player.position.y+1,player.position.z);
+}
+let animationTime=0;
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.05);animationTime+=dt;
+ if(gameStarted){movePlayer(dt);updateCamera(dt);}
+ fishList.forEach(fish=>{if(fish.userData.startX!==undefined){fish.position.x=fish.userData.startX+Math.sin(animationTime*fish.userData.speed+fish.userData.phase)*1.5;fish.position.y=fish.userData.startY+Math.sin(animationTime*1.5+fish.userData.phase)*.2;}});
+ if(inLobby&&!dialogOpen)updateVolleyball(dt);
+ if(volleyballBall&&volleyballState==='idle')volleyballBall.position.y=volleyballBall.userData.startY+Math.abs(Math.sin(animationTime*1.5))*.1;
+ if(gameStarted&&inLobby&&!dialogOpen&&player.position.z<-8)askStartChallenge();
+ if(inLobby&&player.position.z>-5)shorePrompted=false;
+ renderer.render(scene,camera);
+}
+window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+$('startBtn').addEventListener('click',()=>{
+ const card=document.querySelector('#start .card');
+ card.innerHTML=`
+  <h1>🌊 海洋大冒險：失落的海洋之心</h1>
+  <p style="text-align:left;line-height:1.9">
+  很久以前，海洋是一個充滿色彩與生命的地方。
+  各種魚群在珊瑚礁間悠游，海豚在海面上跳躍，
+  深海裡也住著許多神祕又特別的生物。
+
+  但是有一天，海洋的光芒逐漸消失，
+  珊瑚失去色彩，海洋生物也開始失去原本的活力。
+  傳說中，能守護整片海洋的「海洋之心」失去了能量。
+
+  你將從陽光沙灘出發，先認識海灘上的朋友，
+  和排球教練進行有趣的挑戰，
+  接著前往可愛珊瑚礁、古文明遺跡與神祕深海。
+
+  途中你需要回答海洋知識問題、收集金幣與寶石，
+  並學習如何保護海洋環境。
+  只要完成所有挑戰，就能找回海洋之心的力量，
+  讓海洋再次恢復美麗與生機！
+  </p>
+  <button class="action" id="storyStart">我準備好了，開始冒險！</button>
+ `;
+ $('storyStart').addEventListener('click',()=>{$('start').classList.add('hidden');gameStarted=true;buildBeachLobby();$('lobbyPanel').classList.remove('hidden');});
+});
+
+createPlayer();
+updateCurrency();
+animate();
+</script>
+</body>
+</html>
